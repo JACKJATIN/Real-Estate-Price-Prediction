@@ -1,75 +1,47 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Real Estate Price Prediction</title>
-    <link rel="icon" type="image/x-icon" href="{{ favicon_ico }}">
-    <style>
-        /* Your CSS styles here */
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 0;
-            background-color: #f4f4f4;
-            color: #333;
-        }
-        .container {
-            max-width: 800px;
-            margin: auto;
-            background-color: #fff;
-            padding: 40px; /* Increased padding */
-            border-radius: 8px;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-            text-align: center;
-            margin-top: 20px;
-        }
-        h1 {
-            color: #007bff;
-            font-size: 2.5em; /* Increased font size */
-        }
-        p {
-            margin-bottom: 30px; /* Increased margin bottom */
-            font-size: 1.2em; /* Increased font size */
-        }
-        .btn {
-            display: inline-block;
-            padding: 15px 30px; /* Increased padding */
-            background-color: #007bff;
-            color: #fff;
-            text-decoration: none;
-            border-radius: 8px;
-            transition: background-color 0.3s;
-            font-size: 1.2em; /* Increased font size */
-        }
-        .btn:hover {
-            background-color: #0056b3;
-        }
-        nav {
-            text-align: center;
-            margin-top: 20px;
-        }
-        nav a {
-            margin: 0 10px;
-            text-decoration: none;
-            color: #007bff;
-            font-weight: bold;
-            font-size: 1.2em; /* Increased font size */
-        }
-        .banner {
-            width: 100%; /* Ensure the image fits the width of its container */
-        }
-    </style>
-</head>
-<body>
-    <img src="{{ banner_image_url }}" class="banner" alt="Banner Image">
-    <div class="container">
-        <h1>Real Estate Price Prediction</h1>
-        <p>Welcome to our real estate price prediction project! Get an estimate of the property prices in Delhi.</p>
-        <a href="/inputs" class="btn">Let's Get Started</a>
-        <nav>
-            <a href="/aboutus">About Us</a>
-        </nav>
+{% extends "base.html" %}
+{% block title %}Delhi Home Price Estimator | Gharwise{% endblock %}
+{% block content %}
+<section class="home-hero page-shell">
+  <div class="hero-copy">
+    <div class="eyebrow"><span class="eyebrow-dot"></span> A clearer view of Delhi property prices</div>
+    <h1>Know the home.<br><span>Understand the price.</span></h1>
+    <p class="hero-lede">Get a quick estimate shaped by a property’s size, locality, bedrooms, and amenities across Delhi.</p>
+    <div class="hero-actions">
+      <a class="button button-primary" href="{{ url_for('inputs') }}">Estimate a property <span aria-hidden="true">→</span></a>
+      <a class="text-link" href="{{ url_for('about') }}">How this project works <span aria-hidden="true">↗</span></a>
     </div>
-</body>
-</html>
+    <div class="hero-footnote"><span class="footnote-icon">i</span> An estimate for exploration, not a formal valuation.</div>
+  </div>
+
+  <div class="hero-art" aria-label="Illustration of a home and sample listing details" role="img">
+    <div class="art-grid"></div>
+    <div class="art-label"><span class="status-dot"></span> DELHI PROPERTY SNAPSHOT</div>
+    <svg class="house-art" viewBox="0 0 440 340" fill="none" aria-hidden="true">
+      <path d="m62 160 158-126 158 126" stroke="#f4efe3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M98 145v155h244V145" fill="#f4efe3"/>
+      <path d="M178 300v-97a42 42 0 0 1 84 0v97" fill="#d99c60"/>
+      <path d="M122 183h43v48h-43zM276 183h43v48h-43z" fill="#a8c5ac"/>
+      <path d="M143 183v48m154-48v48m-175-24h43m111 0h43" stroke="#47735b" stroke-width="5"/>
+      <path d="M78 300h284" stroke="#f4efe3" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="246" cy="251" r="3" fill="#f4efe3"/>
+    </svg>
+    <div class="listing-card">
+      <div class="listing-icon"><svg viewBox="0 0 24 24" fill="none"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1V10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></div>
+      <div><span class="listing-kicker">YOUR DETAILS, YOUR LOCALITY</span><strong>A more informed starting point</strong></div>
+      <span class="listing-arrow">↗</span>
+    </div>
+    <span class="art-orbit orbit-one"></span><span class="art-orbit orbit-two"></span>
+  </div>
+</section>
+
+<section class="home-proof page-shell" aria-label="Estimator details">
+  <div class="proof-item"><span class="proof-number">01</span><div><strong>Delhi focused</strong><span>Built around Delhi listings and localities</span></div></div>
+  <div class="proof-item"><span class="proof-number">02</span><div><strong>Property details matter</strong><span>Area, bedrooms, resale, and amenities</span></div></div>
+  <div class="proof-item"><span class="proof-number">03</span><div><strong>A quick estimate</strong><span>Enter details and get a result in seconds</span></div></div>
+</section>
+
+<section class="home-next page-shell">
+  <div><span class="section-kicker">START WITH THE BASICS</span><h2>Every home has a story.<br>Start with the details.</h2></div>
+  <a class="button button-dark" href="{{ url_for('inputs') }}">Open the estimator <span aria-hidden="true">→</span></a>
+</section>
+{% endblock %}

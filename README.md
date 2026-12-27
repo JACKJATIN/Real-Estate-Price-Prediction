@@ -1,81 +1,131 @@
+<div align="center">
 
-# Real Estate Price Estimation 
+# Gharwise · Delhi Home Price Estimator
 
-Live Link 
-[Click Here](https://realestate-price-estimator.onrender.com/)
-A brief description of what this project does and who it's for
+<img src="https://readme-typing-svg.demolab.com?font=DM+Mono&weight=500&size=18&pause=900&color=5365E8&center=true&vCenter=true&width=740&lines=Explore+Delhi+home+listing+prices;A+student+machine+learning+project;Historical+2023%E2%80%9324-era+context" alt="Animated project tagline: explore Delhi home listing prices, a student machine learning project, historical 2023 to 2024 era context" />
 
-This project is a web application for predicting house prices based on various features. Users can input details such as area, number of bedrooms, and amenities, and the application will provide an estimated house price within India.
+**A Delhi-only estimator built around historical listing data.**
 
-## Features
+[Run locally](#run-locally) · [Model results](#model-results) · [How it works](#how-it-works) · [Deploy](#deploy-to-render)
 
-- Predicts house prices using a machine learning model.
-- User-friendly web interface to input property details.
-- Supports various amenities and features for accurate predictions.
-- Using Google Maps Api mapping various GIS features that changes the price of a real estate location.
+</div>
 
-## Requirements
+---
 
-- Python 3.x
-- Flask web framework
-- Machine learning libraries (e.g., scikit-learn)
-- HTML, CSS, and JavaScript (for the web interface)
-## Installation 
+> **Historical context:** Treat these estimates as a 2023–24-era project snapshot, not a current market quote. The bundled CSV has no listing-date column, so its exact collection period cannot be independently confirmed. Delhi prices may have changed substantially since the listings were recorded.
 
-To run this project follow the steps:
+Gharwise takes a home’s area, bedrooms, resale status, amenities, and Delhi locality, then returns a model estimate in rupees. A responsive Flask interface makes the estimate easy to explore; an optional Google Map can mark the selected locality.
 
-1. Clone the Directory
+## At a glance
+
+| | |
+|:--|:--|
+| **Scope** | Delhi localities present in the bundled dataset |
+| **Training rows** | 4,998 valid listings |
+| **Inputs** | Area, bedrooms, resale flag, 35 amenity fields, locality |
+| **Evaluation** | Five-fold stratified group cross-validation |
+| **Selected model** | Hist Gradient Boosting |
+| **Map** | Optional; locality marker only |
+| **Stack** | Python · Flask · scikit-learn · HTML/CSS |
+
+## Model results
+
+Every candidate was evaluated on the same five folds. Selection uses mean fold MAE in rupees; the median-price baseline is included as a no-skill reference.
+
+| Candidate | Mean 5-fold MAE ↓ | Result |
+|:--|--:|:--|
+| Median-price baseline | ₹1,27,43,017 | Reference |
+| Extra Trees | ₹95,97,753 | |
+| Random Forest | ₹95,16,262 | |
+| **Hist Gradient Boosting** | **₹93,23,280** | **Selected** |
+| Equal-weight voting ensemble | ₹93,37,475 | |
+
+The selected model’s out-of-fold metrics across all 4,998 rows:
+
+| Metric | Value |
+|:--|--:|
+| Mean absolute error (MAE) | ₹93.15 lakh |
+| Median absolute error | ₹14.35 lakh |
+| Root mean squared error (RMSE) | ₹4.36 crore |
+| R² | 0.107 |
+| Median absolute percentage error | 18.62% |
+
+The model lowered mean fold MAE by about **26.8%** against the median baseline. Results still have substantial error: the low R² and much larger RMSE show that a small number of expensive listings create large misses. Use the output as a rough historical guide, not as a valuation, negotiation target, or guarantee. The equal-weight ensemble was tested and retained in the comparison, but Hist Gradient Boosting performed slightly better on the selection metric.
+
+## How it works
+
+1. **Load Delhi data only.** Locality choices come from `Delhi.csv`; no other city file is used for training or the form.
+2. **Validate the form.** Area and bedroom counts are constrained to the ranges represented in the data. Unknown amenity values are imputed rather than treated as real amenities.
+3. **Compare models.** A median baseline, Extra Trees, Random Forest, Hist Gradient Boosting, and an equal-weight voting ensemble share five `StratifiedGroupKFold` splits. Target-price bands are stratified, and exact duplicate full listing rows stay in the same fold.
+4. **Select and refit.** The lowest mean fold MAE wins. The winning preprocessing and regression pipeline is refit on all valid Delhi rows and saved for serving.
+5. **Optionally show a map.** Google Maps can geocode the chosen locality and mark its center. The map does not search for nearby amenities.
+
+The generated metrics report is written to `models/delhi_price_pipeline.metrics.json`. It includes the dataset hash, fold results, candidate metrics, and selected model. The model artifact itself is generated locally or during deployment and is not committed.
+
+## Run locally
+
+Requires Python 3.12.
+
 ```bash
-  git clone https://github.com/JACKJATIN/Real-Estate-Price-Prediction.git
+git clone https://github.com/JACKJATIN/Real-Estate-Price-Prediction.git
+cd Real-Estate-Price-Prediction
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+python -m pip install -r requirements.txt
+python pretrain_and_save.py
+python app.py
 ```
-2. Navigate to the project directory
+
+Open <http://127.0.0.1:5000>. Training evaluates each candidate and saves the model plus metrics before the server starts.
+
+### Run the checks
+
 ```bash
-   cd house-price-prediction
-```    
-3. Make A Virtual Enviroment
-```bash
-   python -m venv "YOUR VIRTUAL ENVIROMENT NAME"
-```   
-4. Install dependencies
-```bash
-   pip install -r \requirements.txt
-```
-## Getting a Google Maps API Key
-
-1. Sign In or Sign Up for a Google Cloud Account: Go to the Google Cloud Console and sign in or create a new account.
-
-2. Create a New Project: If you don't have a project yet, click on the project dropdown menu at the top of the page and select "New Project". Give your project a name and click "Create".
-
-3. Enable the Maps JavaScript API: In the Google Cloud Console, navigate to the "APIs & Services" > "Library" section. Search for "Maps JavaScript API" and click on it. Then, click the "Enable" button.
-
-4. Create API Key: After enabling the Maps JavaScript API, navigate to the "APIs & Services" > "Credentials" section. Click on "Create credentials" and select "API key". A new API key will be generated.
-
-5. Restrict the API Key (Optional but recommended): For security reasons, it's a good practice to restrict the usage of your API key. You can restrict it by IP address, HTTP referrer, or by enabling specific APIs. You can set restrictions by clicking on your API key in the "Credentials" section.
-
-6. Copy the API Key: Once you've created the API key, copy it. You'll need to replace "YOUR_GOOGLE_MAPS_API_KEY" with your actual API key in the project.
-
-## **Important: Google Maps API Key Integration**
-
-1.Replace the API Key in the Project: After obtaining your Google Maps API key, navigate to the project directory where you've cloned the repository.
-
-2.Locate the Code Where the API Key is Needed: In the project files, there should be a section where the Google Maps API key is used. Look for any files or code sections where "YOUR_GOOGLE_MAPS_API_KEY" is mentioned.
-
-3.Replace Placeholder with Your API Key: Replace "YOUR_GOOGLE_MAPS_API_KEY" with the API key you obtained in step 6.
-
-4.Save Changes: Save the changes to the file.
-
-## Usage
-Pre-Train or Retrain data initially 
-```bash
-   python pretrain_and_save.py
+python -m unittest discover -s tests -v
 ```
 
-Run the Flask application
+The suite checks the routes, prediction inputs, all locality values, each amenity control, pairwise amenity/resale combinations, and the optional map result flow. Pairwise coverage checks each pair of binary controls; it is not an exhaustive test of every possible combined form.
+
+## Google Maps setup
+
+Maps are optional; predictions still work if Google Maps is not configured. For separate, restricted keys, set:
+
 ```bash
-   python app.py
+export GOOGLE_MAPS_BROWSER_API_KEY="your-browser-key"
+export GOOGLE_MAPS_GEOCODING_API_KEY="your-server-key"
 ```
-Open your web browser and go to http://localhost:5000 to access the application.
 
-Fill in the property details and click the "Predict" button to get the estimated house    price.
+- Restrict the **browser key** to Maps JavaScript API and website referrers, including your local address and deployed domain.
+- Restrict the **server key** to Geocoding API. Use fixed outbound IP restrictions if your host provides stable egress addresses.
+- Never commit either key. Configure deployment values in the host’s environment settings.
 
-Feel Free to explore the UI.
+The legacy `GOOGLE_MAPS_API_KEY` remains a local compatibility fallback. If a map is missing, inspect the browser console for errors such as `RefererNotAllowedMapError`, `ApiNotActivatedMapError`, `BillingNotEnabledMapError`, or `InvalidKeyMapError`.
+
+## Deploy to Render
+
+The included [`render.yaml`](render.yaml) defines a Render web service. Connect the GitHub repository, create the service from the Blueprint, and add the two optional Google Maps variables in the service environment settings. The build command installs the dependencies and creates the model artifact; Gunicorn serves the Flask app.
+
+Keep the model inputs and evaluation context in mind after deployment: hosting the app does not make the underlying listing data current.
+
+## Project structure
+
+```text
+├── app.py                    # Local and Gunicorn entry point
+├── pretrain_and_save.py      # Train, compare, and persist the model
+├── real_estate/
+│   ├── config.py             # Delhi features, paths, and input bounds
+│   ├── data.py               # Data loading and form validation
+│   ├── modeling.py           # Preprocessing, CV, model selection
+│   └── web.py                # Flask routes and optional map handling
+├── templates/                # Responsive Jinja pages
+├── static/css/site.css       # Shared responsive styles
+├── tests/                    # End-to-end and input checks
+├── Delhi.csv                 # Training data used by this project
+└── render.yaml               # Render Blueprint configuration
+```
+
+<div align="center">
+
+**Built as a student project · Delhi · Historical 2023–24-era context**
+
+</div>

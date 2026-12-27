@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: delhi-real-estate-price-estimator
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python pretrain_and_save.py
+    startCommand: gunicorn app:app --workers 1 --threads 4 --timeout 120
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: GOOGLE_MAPS_BROWSER_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_GEOCODING_API_KEY
+        sync: false
