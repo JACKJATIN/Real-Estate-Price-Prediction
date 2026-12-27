@@ -116,6 +116,10 @@ h1, h2, h3, p { margin-top: 0; }
 .result-main h1 { margin: 12px 0 4px; font: 600 clamp(35px, 5vw, 56px)/1.05 "Manrope", sans-serif; letter-spacing: -2px; }
 .result-main .result-currency { color: #e2b67f; font-size: .64em; vertical-align: 10%; }
 .result-main p { margin: 14px 0 0; color: #d2dfd1; font-size: 13px; }
+.estimate-range { display: grid; gap: 3px; margin-top: 19px; padding: 12px 14px; color: #eaf2e8; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.19); border-radius: 9px; }
+.estimate-range span { color: #d2dfd1; font-size: 10px; font-weight: 700; letter-spacing: .55px; text-transform: uppercase; }
+.estimate-range strong { font: 700 clamp(18px, 2.4vw, 24px) "Manrope", sans-serif; }
+.estimate-range small { color: #c0d2be; font-size: 10px; }
 .result-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 19px 23px; }
 .result-meta div { display: grid; gap: 4px; padding: 0 14px; border-right: 1px solid var(--line); }.result-meta div:first-child { padding-left: 0; }.result-meta div:last-child { border: 0; }
 .result-meta span { color: #89938a; font-size: 10px; text-transform: uppercase; letter-spacing: .7px; }.result-meta strong { font: 600 13px "Manrope", sans-serif; }
