@@ -1,7 +1,8 @@
 """Flask routes for the Delhi-only estimator."""
 
 import os
-from math import isfinite
+from math import expm1, isfinite, log1p
+import logging
 
 import googlemaps
 from flask import Flask, flash, redirect, render_template, request, url_for
@@ -122,6 +123,9 @@ def _map_coordinates(location, api_key):
     except Exception:
         # Geocoding is an enhancement only. A transient maps outage must not
         # turn a valid model estimate into a failed prediction request.
+        logging.getLogger(__name__).warning(
+            "Google Maps geocoding failed; check the Geocoding API key and restrictions."
+        )
         return None
 
 
@@ -202,6 +206,19 @@ def create_app(model_bundle=None):
             flash("The model could not produce a valid estimate for those details.", "error")
             return redirect(url_for("inputs"))
 
+        interval = bundle.get("prediction_interval_80")
+        estimate_low = estimate_high = None
+        if interval:
+            predicted_log_price = log1p(price)
+            estimate_low = max(
+                0.0,
+                expm1(predicted_log_price + float(interval["lower_log_residual_quantile"])),
+            )
+            estimate_high = max(
+                estimate_low,
+                expm1(predicted_log_price + float(interval["upper_log_residual_quantile"])),
+            )
+
         # Geocoding is a server-side Web Service; the Maps JS key is public in
         # the rendered page. Keep separate restricted keys in production, while
         # retaining the old single variable as a local-development fallback.
@@ -211,6 +228,18 @@ def create_app(model_bundle=None):
         coordinates = _map_coordinates(row.iloc[0]["Location"], geocoding_key)
         map_enabled = bool(coordinates and browser_key)
         latitude, longitude = coordinates if map_enabled else (None, None)
+        if map_enabled:
+            map_message = ""
+        elif not browser_key or not geocoding_key:
+            map_message = (
+                "Add GOOGLE_MAPS_BROWSER_API_KEY and GOOGLE_MAPS_GEOCODING_API_KEY "
+                "to the Render service environment."
+            )
+        else:
+            map_message = (
+                "The locality could not be geocoded. Check the Render server key has "
+                "Geocoding API access and server-compatible restrictions."
+            )
         return render_template(
             "result.html",
             model_name=bundle["model_name"],
@@ -219,9 +248,12 @@ def create_app(model_bundle=None):
             area=f"{row.iloc[0]['Area']:,.0f}",
             bedrooms=int(row.iloc[0]["No. of Bedrooms"]),
             resale=bool(row.iloc[0]["Resale"]),
+            estimate_low=f"{round(estimate_low):,}" if estimate_low is not None else None,
+            estimate_high=f"{round(estimate_high):,}" if estimate_high is not None else None,
             latitude=latitude,
             longitude=longitude,
             key=browser_key if map_enabled else None,
+            map_message=map_message,
             favicon_ico=url_for("static", filename="favicon.ico"),
             bg_image_=url_for("static", filename="bg.jpg"),
         )
