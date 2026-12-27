@@ -52,6 +52,17 @@ class DelhiEstimatorEndToEndTests(unittest.TestCase):
         self.assertEqual(self.bundle["model_name"], report["selected_model"])
         self.assertEqual(report["selected_model"], best)
         self.assertIn("Voting Ensemble (equal weight)", candidates)
+        self.assertEqual(report["rows_used"], 4998)
+        self.assertEqual(report["unique_rows_scored"], 4109)
+        self.assertEqual(report["exact_duplicate_rows_retained_for_training"], 889)
+        self.assertGreater(
+            report["selected_model_approximate_80_percent_interval"]["empirical_oof_coverage_pct"],
+            79,
+        )
+        self.assertLess(
+            report["selected_model_approximate_80_percent_interval"]["empirical_oof_coverage_pct"],
+            81,
+        )
 
     def test_all_amenity_fields_are_present_and_mapped(self):
         self.assertEqual(set(FORM_FIELDS), set(AMENITY_FEATURES))
@@ -80,6 +91,7 @@ class DelhiEstimatorEndToEndTests(unittest.TestCase):
             with self.subTest(pattern=index):
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(b"ESTIMATED LISTING PRICE", response.data)
+            self.assertIn(b"Approximate 80% validation range", response.data)
 
         for first, second in itertools.combinations(binary_names, 2):
             coverage = {
