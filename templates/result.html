@@ -14,6 +14,13 @@
         <span class="section-kicker">ESTIMATED LISTING PRICE</span>
         <h1 id="estimate-heading"><span class="result-currency">₹</span> {{ estimate }}</h1>
         <p>Model: {{ model_name }} · This is an estimate, not a formal valuation.</p>
+        {% if estimate_low and estimate_high %}
+        <div class="estimate-range">
+          <span>Approximate 80% validation range</span>
+          <strong>₹{{ estimate_low }} – ₹{{ estimate_high }}</strong>
+          <small>Estimated from held-out errors; not a guaranteed minimum or maximum.</small>
+        </div>
+        {% endif %}
       </div>
       <div class="result-meta" aria-label="Property details used">
         <div><span>Locality</span><strong>{{ location }}</strong></div>
@@ -41,7 +48,7 @@
     <aside class="map-unavailable">
       <span class="map-pin" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.3" stroke="currentColor" stroke-width="1.8"/></svg></span>
       <strong>{{ location }}, Delhi</strong>
-      <p>The estimate is ready. A map preview is unavailable right now.</p>
+      <p>{{ map_message or "The estimate is ready. A map preview is unavailable right now." }}</p>
     </aside>
     {% endif %}
   </div>
