@@ -16,6 +16,12 @@
 
 Gharwise takes a home’s area, bedrooms, resale status, amenities, and Delhi locality, then returns a model estimate in rupees. A responsive Flask interface makes the estimate easy to explore; an optional Google Map can mark the selected locality.
 
+## Example result
+
+[![Gharwise estimate, approximate validation range, and nearby places map for Dwarka Sector 11](docs/images/gharwise-result.webp)](https://realestate-price-estimator.onrender.com/)
+
+The example shows a listing price estimate for a two-bedroom home and an approximate range based on validation errors. The optional map shows nearby places around the locality center.
+
 ## At a glance
 
 | | |
