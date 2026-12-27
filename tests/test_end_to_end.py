@@ -121,6 +121,11 @@ class DelhiEstimatorEndToEndTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'id="map"', response.data)
         self.assertIn(b"callback=initMap", response.data)
+        self.assertIn(b'google.maps.importLibrary("places")', response.data)
+        self.assertIn(b'google.maps.importLibrary("marker")', response.data)
+        self.assertIn(b'"school", "primary_school", "secondary_school", "university"', response.data)
+        self.assertIn(b'"atm"', response.data)
+        self.assertIn(b'"restaurant"', response.data)
         self.assertIn(b"browser-test-key", response.data)
         self.assertNotIn(b"server-test-key", response.data)
 

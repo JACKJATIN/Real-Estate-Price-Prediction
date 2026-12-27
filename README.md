@@ -58,7 +58,7 @@ The model lowered mean fold MAE by about **26.8%** against the median baseline. 
 2. **Validate the form.** Area and bedroom counts are constrained to the ranges represented in the data. Unknown amenity values are imputed rather than treated as real amenities.
 3. **Compare models.** A median baseline, Extra Trees, Random Forest, Hist Gradient Boosting, and an equal-weight voting ensemble share five `StratifiedGroupKFold` splits. Target-price bands are stratified, and exact duplicate full listing rows stay in the same fold.
 4. **Select and refit.** The lowest mean fold MAE wins. The winning preprocessing and regression pipeline is refit on all valid Delhi rows and saved for serving.
-5. **Optionally show a map.** Google Maps can geocode the chosen locality and mark its center. The map does not search for nearby amenities.
+5. **Optionally show nearby places.** Google Maps geocodes the chosen locality to an approximate center, then places colored pins for nearby schools, ATMs, and restaurants. These are Google Places results, not individual property listings from the training CSV.
 
 The generated metrics report is written to `models/delhi_price_pipeline.metrics.json`. It includes the dataset hash, fold results, candidate metrics, and selected model. The model artifact itself is generated locally or during deployment and is not committed.
 
@@ -95,7 +95,7 @@ export GOOGLE_MAPS_BROWSER_API_KEY="your-browser-key"
 export GOOGLE_MAPS_GEOCODING_API_KEY="your-server-key"
 ```
 
-- Restrict the **browser key** to Maps JavaScript API and website referrers, including your local address and deployed domain.
+- Restrict the **browser key** to Maps JavaScript API and Places API (New), and to website referrers including your local address and deployed domain. Nearby pins make one Places search each for schools, ATMs, and restaurants. Google bills Places usage by request and requested fields, so review current pricing and quotas before deployment.
 - Restrict the **server key** to Geocoding API. Use fixed outbound IP restrictions if your host provides stable egress addresses.
 - Never commit either key. Configure deployment values in the host’s environment settings.
 

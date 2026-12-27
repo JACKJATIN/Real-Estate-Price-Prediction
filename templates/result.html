@@ -24,7 +24,17 @@
 
     {% if latitude is not none and longitude is not none and key %}
     <section class="map-card" aria-label="Map preview">
-      <div class="map-card-heading"><h2>Around {{ location }}</h2><p>Selected locality marked on the map.</p></div>
+      <div class="map-card-heading">
+        <h2>Around {{ location }}</h2>
+        <p>Nearby schools, ATMs, and restaurants around the approximate locality center.</p>
+        <div class="map-legend" aria-label="Map marker legend">
+          <span><i class="legend-school" aria-hidden="true">S</i> Schools</span>
+          <span><i class="legend-atm" aria-hidden="true">A</i> ATMs</span>
+          <span><i class="legend-restaurant" aria-hidden="true">R</i> Restaurants</span>
+          <span><i class="legend-locality" aria-hidden="true">L</i> Locality center</span>
+        </div>
+        <p id="map-status" class="map-status" role="status" aria-live="polite">Loading nearby places…</p>
+      </div>
       <div id="map" aria-label="Map around the selected locality"></div>
     </section>
     {% else %}
@@ -45,18 +55,112 @@
 {% block scripts %}
 {% if latitude is not none and longitude is not none and key %}
 <script>
-  function initMap() {
+  async function initMap() {
+    const status = document.getElementById("map-status");
     const center = { lat: {{ latitude|tojson }}, lng: {{ longitude|tojson }} };
-    const map = new google.maps.Map(document.getElementById("map"), {
-      center,
-      zoom: 14,
-      mapTypeControl: false,
-      streetViewControl: false,
-      fullscreenControl: true
-    });
-    new google.maps.Marker({ position: center, map, title: {{ location|tojson }} });
+    try {
+      const { Map, InfoWindow } = await google.maps.importLibrary("maps");
+      const map = new Map(document.getElementById("map"), {
+        center,
+        zoom: 14,
+        mapId: "DEMO_MAP_ID",
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true
+      });
+      const infoWindow = new InfoWindow();
+      const [{ Place }, { AdvancedMarkerElement, PinElement }] = await Promise.all([
+        google.maps.importLibrary("places"),
+        google.maps.importLibrary("marker")
+      ]);
+      const localityPin = new PinElement({
+        background: "#233f30",
+        borderColor: "#ffffff",
+        glyphColor: "#ffffff",
+        glyph: "L",
+        scale: 1.05
+      });
+      new AdvancedMarkerElement({
+        map,
+        position: center,
+        title: {{ ("Approximate " ~ location ~ " locality center")|tojson }},
+        content: localityPin.element
+      });
+      const groups = [
+        { label: "Schools", glyph: "S", color: "#356c51", types: ["school", "primary_school", "secondary_school", "university"] },
+        { label: "ATMs", glyph: "A", color: "#b77a32", types: ["atm"] },
+        { label: "Restaurants", glyph: "R", color: "#7650a4", types: ["restaurant"] }
+      ];
+
+      // Search each category separately so busy restaurant areas cannot crowd
+      // schools and ATMs out of one mixed, distance-ranked result set.
+      const results = await Promise.all(groups.map(async (group) => {
+        try {
+          const { places = [] } = await Place.searchNearby({
+            fields: ["displayName", "location", "formattedAddress"],
+            locationRestriction: { center, radius: 2200 },
+            includedPrimaryTypes: group.types,
+            maxResultCount: 8,
+            rankPreference: "DISTANCE"
+          });
+          return { group, places, failed: false };
+        } catch (error) {
+          console.error(`Could not load nearby ${group.label.toLowerCase()}:`, error);
+          return { group, places: [], failed: true };
+        }
+      }));
+
+      let markerCount = 0;
+      const failedGroups = [];
+      for (const { group, places, failed } of results) {
+        if (failed) failedGroups.push(group.label);
+        for (const place of places) {
+          if (!place.location) continue;
+          const pin = new PinElement({
+            background: group.color,
+            borderColor: "#ffffff",
+            glyphColor: "#ffffff",
+            glyph: group.glyph,
+            scale: 0.95
+          });
+          const marker = new AdvancedMarkerElement({
+            map,
+            position: place.location,
+            title: place.displayName || group.label,
+            content: pin.element,
+            gmpClickable: true
+          });
+          marker.addEventListener("gmp-click", () => {
+            const details = document.createElement("div");
+            const name = document.createElement("strong");
+            name.textContent = place.displayName || group.label;
+            details.appendChild(name);
+            if (place.formattedAddress) {
+              const address = document.createElement("p");
+              address.textContent = place.formattedAddress;
+              details.appendChild(address);
+            }
+            infoWindow.setContent(details);
+            infoWindow.open({ map, anchor: marker });
+          });
+          markerCount += 1;
+        }
+      }
+      if (markerCount && failedGroups.length) {
+        status.textContent = `${markerCount} nearby places shown. Could not load: ${failedGroups.join(", ")}.`;
+      } else if (markerCount) {
+        status.textContent = `${markerCount} nearby places shown · up to 8 per category within 2.2 km`;
+      } else if (failedGroups.length) {
+        status.textContent = "Nearby pins are unavailable. Check that Places API (New) is enabled and allowed for the browser key.";
+      } else {
+        status.textContent = "No nearby places were returned for this locality.";
+      }
+    } catch (error) {
+      console.error("Could not load nearby place markers:", error);
+      status.textContent = "Nearby pins are unavailable. Check that Places API (New) is enabled and allowed for the browser key.";
+    }
   }
 </script>
-<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ key|urlencode }}&amp;callback=initMap"></script>
+<script async defer src="https://maps.googleapis.com/maps/api/js?key={{ key|urlencode }}&amp;callback=initMap&amp;libraries=places,marker&amp;v=weekly" onerror="document.getElementById('map-status').textContent='Google Maps could not load. Check the Maps JavaScript API, billing, and browser key restrictions.'"></script>
 {% endif %}
 {% endblock %}
