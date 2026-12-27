@@ -98,55 +98,85 @@ def _metrics(actual, predicted):
     actual = np.asarray(actual, dtype=float)
     predicted = np.asarray(predicted, dtype=float)
     errors = predicted - actual
+    absolute_errors = np.abs(errors)
+    absolute_percentage_errors = absolute_errors / np.maximum(actual, 1.0)
     return {
         "mae_rupees": float(mean_absolute_error(actual, predicted)),
         "median_absolute_error_rupees": float(median_absolute_error(actual, predicted)),
+        "p80_absolute_error_rupees": float(np.quantile(absolute_errors, 0.80)),
         "rmse_rupees": float(np.sqrt(mean_squared_error(actual, predicted))),
         "r2": float(r2_score(actual, predicted)),
         "mean_signed_error_rupees": float(np.mean(errors)),
-        "median_absolute_percentage_error_pct": float(np.median(np.abs(errors) / actual) * 100),
+        "median_absolute_percentage_error_pct": float(np.median(absolute_percentage_errors) * 100),
+        "p80_absolute_percentage_error_pct": float(np.quantile(absolute_percentage_errors, 0.80) * 100),
     }
 
 
 def evaluate_candidates(frame):
-    """Compare candidates across five stratified, duplicate-safe folds.
+    """Evaluate duplicate-weighted training on one representative per listing.
 
-    The source has many listings with the same input features but different
-    prices, so grouping by features alone would collapse distinct observations.
-    Grouping the complete row prevents literal duplicate leakage and lets price
-    strata remain representative across every fold. Out-of-fold predictions
-    give each listing one prediction from a model that did not train on it.
+    All copies of an identical full row are kept together in a fold, and each
+    unique full row is scored once. Training folds retain the source copies so
+    the evaluation does not assume identical rows are erroneous duplicates.
     """
+    frame = frame.reset_index(drop=True)
     X = frame[FEATURES]
     y = frame[TARGET].astype(float)
-    groups = pd.util.hash_pandas_object(frame[FEATURES + [TARGET]], index=False).to_numpy()
-    price_bands = pd.qcut(y, q=10, labels=False, duplicates="drop")
+    group_ids = pd.util.hash_pandas_object(frame[FEATURES + [TARGET]], index=False).to_numpy()
+    representative_indices = np.flatnonzero(
+        ~frame.duplicated(subset=FEATURES + [TARGET], keep="first").to_numpy()
+    )
+    unique_frame = frame.iloc[representative_indices]
+    unique_group_ids = group_ids[representative_indices]
+    unique_y = unique_frame[TARGET].astype(float)
+    price_bands = pd.qcut(unique_y, q=10, labels=False, duplicates="drop")
     splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)
-    folds = list(splitter.split(X, price_bands, groups=groups))
+    unique_folds = list(
+        splitter.split(unique_frame[FEATURES], price_bands, groups=unique_group_ids)
+    )
+    folds = []
+    for train_unique, test_unique in unique_folds:
+        train_groups = unique_group_ids[train_unique]
+        train_indices = np.flatnonzero(np.isin(group_ids, train_groups))
+        test_indices = representative_indices[test_unique]
+        folds.append((train_indices, test_indices))
 
     names = ["Median baseline", *candidate_models().keys()]
-    out_of_fold = {name: np.full(len(frame), np.nan, dtype=float) for name in names}
+    out_of_fold = {name: np.full(len(unique_frame), np.nan, dtype=float) for name in names}
     fold_metrics = {name: [] for name in names}
-    for train_indices, test_indices in folds:
+    for fold_index, (train_unique, test_unique) in enumerate(unique_folds):
+        train_indices, test_indices = folds[fold_index]
+        X_test = unique_frame.iloc[test_unique][FEATURES]
+        y_test = unique_y.iloc[test_unique]
         baseline = DummyRegressor(strategy="median").fit(X.iloc[train_indices], y.iloc[train_indices])
         fold_predictions = {
-            "Median baseline": baseline.predict(X.iloc[test_indices]),
+            "Median baseline": baseline.predict(X_test),
         }
         for name, estimator in candidate_models().items():
             estimator.fit(X.iloc[train_indices], y.iloc[train_indices])
-            fold_predictions[name] = estimator.predict(X.iloc[test_indices])
+            fold_predictions[name] = estimator.predict(X_test)
 
         for name, predictions in fold_predictions.items():
-            out_of_fold[name][test_indices] = predictions
-            fold_metrics[name].append(_metrics(y.iloc[test_indices], predictions))
+            out_of_fold[name][test_unique] = predictions
+            fold_metrics[name].append(_metrics(y_test, predictions))
 
     results = {}
     for name in names:
         per_fold_mae = [metric["mae_rupees"] for metric in fold_metrics[name]]
+        log_residuals = np.log1p(unique_y.to_numpy()) - np.log1p(out_of_fold[name])
+        lower_log_offset, upper_log_offset = np.quantile(log_residuals, [0.10, 0.90])
+        interval_coverage = np.mean(
+            (log_residuals >= lower_log_offset) & (log_residuals <= upper_log_offset)
+        )
         results[name] = {
-            "out_of_fold_metrics": _metrics(y, out_of_fold[name]),
+            "out_of_fold_metrics": _metrics(unique_y, out_of_fold[name]),
             "mean_fold_mae_rupees": float(np.mean(per_fold_mae)),
             "std_fold_mae_rupees": float(np.std(per_fold_mae)),
+            "approximate_80_percent_log_price_interval": {
+                "lower_log_residual_quantile": float(lower_log_offset),
+                "upper_log_residual_quantile": float(upper_log_offset),
+                "empirical_oof_coverage_pct": float(interval_coverage * 100),
+            },
             "fold_metrics": fold_metrics[name],
         }
     return results, folds
@@ -174,6 +204,7 @@ def train_and_save(data_path=None, model_path=None, metrics_path=None):
         "model": production_model,
         "model_name": winner,
         "features": FEATURES,
+        "prediction_interval_80": results[winner]["approximate_80_percent_log_price_interval"],
         "trained_at_utc": datetime.now(timezone.utc).isoformat(),
     }
     dump(bundle, model_path, compress=3)
@@ -184,13 +215,18 @@ def train_and_save(data_path=None, model_path=None, metrics_path=None):
         "city": "Delhi",
         "rows_used": int(len(frame)),
         "exact_listing_groups": int(pd.Series(pd.util.hash_pandas_object(frame[FEATURES + [TARGET]], index=False)).nunique()),
+        "unique_rows_scored": int(frame[FEATURES + [TARGET]].drop_duplicates().shape[0]),
+        "exact_duplicate_rows_retained_for_training": int(
+            len(frame) - frame[FEATURES + [TARGET]].drop_duplicates().shape[0]
+        ),
         "fold_count": len(folds),
         "train_rows_per_fold": [int(len(train)) for train, _ in folds],
         "validation_rows_per_fold": [int(len(test)) for _, test in folds],
-        "validation_method": "5-fold StratifiedGroupKFold; exact duplicate listing rows stay in one split; target stratified into price bands",
+        "validation_method": "5-fold StratifiedGroupKFold on unique full rows, stratified by price band; training folds retain exact row copies, while each unique validation row is scored once",
         "selection_metric": "mean cross-validation MAE in rupees",
         "selected_model": winner,
         "selected_model_oof_metrics": results[winner]["out_of_fold_metrics"],
+        "selected_model_approximate_80_percent_interval": results[winner]["approximate_80_percent_log_price_interval"],
         "median_baseline_oof_metrics": results["Median baseline"]["out_of_fold_metrics"],
         "all_candidate_cross_validation_metrics": results,
         "data_sha256": data_sha256,
